@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase, rpc, formatDate, isMissingFn } from '../supabase.js';
+import { supabase, rpc, isMissingFn } from '../supabase.js';
 import { waLink, morningText, eveningText, waShare, needsReminder } from '../../shared/messages.js';
 import { Icon, Brand } from '../ui/icons.jsx';
 import { STATUS, Toast, Field, Loading } from '../ui/kit.jsx';
@@ -7,6 +7,7 @@ import { Credit } from '../ui/credit.jsx';
 import { Columns, Bars } from './charts.jsx';
 import { Participants, ExportButtons, V2Notice } from './participants.jsx';
 import { exportTable } from './exports.js';
+import { SessionsPage, Certificates, Admins, MyAccount } from './sessions.jsx';
 import { dayKey, groupCount, pct, SORTS, place, ACTIONS, detailText, resizeImage } from './util.js';
 
 const NAV = [
@@ -14,13 +15,16 @@ const NAV = [
   { id: 'part', label: 'Participants', icon: 'users' },
   { id: 'quest', label: 'Questions', icon: 'chat' },
   { id: 'public', label: 'Page publique', icon: 'globe' },
+  { id: 'cert', label: 'Attestations', icon: 'award' },
   { id: 'hist', label: 'Historique', icon: 'history' },
-  { id: 'sess', label: 'Sessions', icon: 'sliders' },
+  { id: 'sess', label: 'Sessions', icon: 'layers' },
+  { id: 'admins', label: 'Administrateurs', icon: 'shield' },
 ];
 
 export default function Admin() {
   const [session, setSession] = useState(undefined);
   const [isAdmin, setIsAdmin] = useState(null);
+  const [isSuper, setIsSuper] = useState(false);
 
   useEffect(() => {
     document.title = 'Administration';
@@ -31,7 +35,7 @@ export default function Admin() {
 
   useEffect(() => {
     if (!session) { setIsAdmin(null); return; }
-    rpc('admin_me').then((r) => setIsAdmin(Boolean(r?.is_admin))).catch(() => setIsAdmin(false));
+    rpc('admin_me').then((r) => { setIsAdmin(Boolean(r?.is_admin)); setIsSuper(Boolean(r?.is_super)); }).catch(() => setIsAdmin(false));
   }, [session]);
 
   const logout = () => supabase.auth.signOut();
@@ -51,7 +55,7 @@ export default function Admin() {
       </div>
     );
   }
-  return <Panel email={session.user.email} logout={logout} />;
+  return <Panel email={session.user.email} logout={logout} isSuper={isSuper} />;
 }
 
 function Login() {
@@ -85,7 +89,8 @@ function Login() {
   );
 }
 
-function Panel({ email, logout }) {
+function Panel({ email, logout, isSuper }) {
+  const [account, setAccount] = useState(false);
   const [challenges, setChallenges] = useState([]);
   const [cid, setCid] = useState('');
   const [tab, setTab] = useState('dash');
@@ -102,7 +107,9 @@ function Panel({ email, logout }) {
     const r = await rpc('admin_challenges');
     if (r.error) { setError(r.error); return; }
     setChallenges(r.list);
-    setCid((cur) => select || cur || r.list.find((c) => c.is_active)?.id || r.list[0]?.id || '');
+    // Par défaut : la session en cours (sinon celle en rattrapage, puis la prochaine)
+    const pick = ['en_cours', 'prolongation', 'a_venir'].map((st) => r.list.find((c) => c.is_active && c.status === st)).find(Boolean);
+    setCid((cur) => select || cur || pick?.id || r.list[0]?.id || '');
   }, []);
 
   // Économie de données : les portions ne changent pas pendant une session, on les charge une seule fois.
@@ -184,7 +191,7 @@ function Panel({ email, logout }) {
         <div className="side-session">
           <label htmlFor="sess">Session</label>
           <select id="sess" value={cid} onChange={(e) => setCid(e.target.value)}>
-            {challenges.map((c) => <option key={c.id} value={c.id}>{c.name}{c.is_active ? '' : ' (inactive)'}</option>)}
+            {challenges.map((c) => <option key={c.id} value={c.id}>{c.name}{c.status === 'archivee' ? ' (archivée)' : c.status === 'a_venir' ? ' (à venir)' : ''}{c.is_active ? '' : ' (masquée)'}</option>)}
           </select>
           {current ? <a className="textlink" href={`/${current.slug}`} target="_blank" rel="noreferrer">Voir la page publique <Icon name="external" size={14} /></a> : null}
         </div>
@@ -197,7 +204,7 @@ function Panel({ email, logout }) {
           ))}
         </nav>
         <div className="side-foot">
-          <span title={email}>{email}</span>
+          <button className="textlink side-account" onClick={() => setAccount(true)} title={email}><Icon name="user" size={15} /> <span>{isSuper ? 'Super admin · ' : ''}{email}</span></button>
           <button className="textlink" onClick={logout}><Icon name="logout" size={15} /> Déconnexion</button>
           <Credit dark />
         </div>
@@ -212,14 +219,17 @@ function Panel({ email, logout }) {
           </div>
         ) : null}
         {tab === 'dash' ? <Dash s={summary} stats={stats} v2={v2} toast={setToast} goParticipants={goParticipants} /> : null}
-        {tab === 'part' ? <Participants s={summary} v2={v2} reload={loadSummary} patch={patch} filter={filter} setFilter={setFilter} preset={preset} toast={setToast} /> : null}
+        {tab === 'part' ? <Participants s={summary} v2={v2} reload={loadSummary} patch={patch} filter={filter} setFilter={setFilter} preset={preset} toast={setToast} isSuper={isSuper} /> : null}
+        {tab === 'cert' ? <Certificates cid={cid} toast={setToast} isSuper={isSuper} /> : null}
+        {tab === 'admins' ? <Admins isSuper={isSuper} toast={setToast} /> : null}
         {tab === 'quest' ? <Questions cid={cid} patch={patch} /> : null}
         {tab === 'public' ? <PublicPage s={summary} v2={v2} patch={patch} toast={setToast} /> : null}
         {tab === 'hist' ? <History cid={cid} v2={v2} s={summary} /> : null}
-        {tab === 'sess' ? <Sessions challenges={challenges} current={current} reload={loadChallenges} setCid={setCid} toast={setToast} /> : null}
+        {tab === 'sess' ? <SessionsPage challenges={challenges} current={current} reload={loadChallenges} setCid={setCid} toast={setToast} isSuper={isSuper} /> : null}
         <Credit />
       </main>
       <Toast message={toast} onClose={closeToast} />
+      <MyAccount open={account} close={() => setAccount(false)} email={email} isSuper={isSuper} toast={setToast} />
     </div>
   );
 }
@@ -571,93 +581,6 @@ function Questions({ cid, patch }) {
           ))}
         </ul>
       )}
-    </>
-  );
-}
-
-function Sessions({ challenges, current, reload, setCid, toast }) {
-  const [form, setForm] = useState(null);
-  const [msg, setMsg] = useState('');
-  const [clone, setClone] = useState({ slug: '', name: '', start: '' });
-
-  useEffect(() => {
-    if (!current) { setForm(null); return; }
-    setForm({ ...current, catchup: (current.catchup_days || []).join(', ') });
-    setMsg('');
-  }, [current]);
-
-  if (!form) return <Loading />;
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
-
-  const save = async (e) => {
-    e.preventDefault();
-    setMsg('');
-    const catchup = form.catchup.split(/[,\s;]+/).filter(Boolean).map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    const r = await rpc('admin_save_challenge', { p: {
-      id: form.id, slug: form.slug, name: form.name, slogan: form.slogan, signature: form.signature,
-      start_date: form.start_date, total_days: Number(form.total_days), catchup_days: catchup,
-      country_code: form.country_code, timezone: form.timezone, platform_url: form.platform_url,
-      plan_url: form.plan_url, admin_emails: form.admin_emails, is_active: form.is_active,
-    } });
-    if (r.error) setMsg(r.error); else { toast('Réglages enregistrés.'); reload(r.id); }
-  };
-
-  const doClone = async (e) => {
-    e.preventDefault();
-    setMsg('');
-    if (!clone.slug || !clone.start) return setMsg('Indiquez une adresse courte et une date de début.');
-    const r = await rpc('admin_clone_challenge', { p_from: current.id, p_slug: clone.slug, p_name: clone.name, p_start: clone.start });
-    if (r.error) setMsg(r.error); else { toast('Nouvelle session créée.'); setClone({ slug: '', name: '', start: '' }); await reload(r.id); setCid(r.id); }
-  };
-
-  return (
-    <>
-      <header className="head"><h1>Sessions</h1><p className="muted">Adresse publique : {window.location.origin}/{form.slug} · {formatDate(form.start_date)}</p></header>
-      <form className="panel" onSubmit={save}>
-        <fieldset className="group">
-          <legend>Identité</legend>
-          <div className="grid2">
-            <Field label="Nom"><input value={form.name} onChange={set('name')} /></Field>
-            <Field label="Adresse courte" hint="Lettres minuscules, chiffres et tirets."><input value={form.slug} onChange={set('slug')} /></Field>
-            <Field label="Slogan"><input value={form.slogan} onChange={set('slogan')} /></Field>
-            <Field label="Signature des messages"><input value={form.signature} onChange={set('signature')} /></Field>
-          </div>
-        </fieldset>
-        <fieldset className="group">
-          <legend>Calendrier</legend>
-          <div className="grid2">
-            <Field label="Date de début (jour 1)"><input type="date" value={form.start_date} onChange={set('start_date')} /></Field>
-            <Field label="Nombre de jours"><input type="number" value={form.total_days} onChange={set('total_days')} /></Field>
-            <Field label="Jours de rattrapage" hint="Numéros de jours, séparés par des virgules."><input value={form.catchup} onChange={set('catchup')} /></Field>
-            <Field label="Fuseau horaire"><input value={form.timezone} onChange={set('timezone')} /></Field>
-            <Field label="Indicatif pays"><input value={form.country_code} onChange={set('country_code')} /></Field>
-          </div>
-        </fieldset>
-        <fieldset className="group">
-          <legend>Liens et e-mails</legend>
-          <div className="grid2">
-            <Field label="Lien de la plateforme" hint="Utilisé dans les messages WhatsApp."><input value={form.platform_url} onChange={set('platform_url')} placeholder={`${window.location.origin}/${form.slug}`} /></Field>
-            <Field label="Lien du plan de lecture (facultatif)"><input value={form.plan_url} onChange={set('plan_url')} /></Field>
-          </div>
-          <Field label="E-mails des administrateurs" hint="Ils reçoivent les annonces, bilans et relances. Séparez les adresses par des virgules.">
-            <textarea className="short" value={form.admin_emails} onChange={set('admin_emails')} />
-          </Field>
-        </fieldset>
-        <label className="switch"><input type="checkbox" checked={form.is_active} onChange={set('is_active')} /><span>Session active : e-mails automatiques et page d'accueil</span></label>
-        {msg ? <div className="notice bad" role="alert"><Icon name="help" /> <p>{msg}</p></div> : null}
-        <button className="btn primary fit">Enregistrer</button>
-      </form>
-
-      <form className="panel" onSubmit={doClone}>
-        <div className="panel-head"><h2>Nouvelle session à partir de celle-ci</h2></div>
-        <p className="muted small">Copie les réglages et le plan de lecture. Les participants repartent de zéro. {challenges.length} session{challenges.length > 1 ? 's' : ''} au total.</p>
-        <div className="grid3">
-          <Field label="Adresse courte" hint="Par exemple bible-janvier."><input value={clone.slug} onChange={(e) => setClone({ ...clone, slug: e.target.value })} /></Field>
-          <Field label="Nom"><input value={clone.name} onChange={(e) => setClone({ ...clone, name: e.target.value })} placeholder={current.name} /></Field>
-          <Field label="Date de début"><input type="date" value={clone.start} onChange={(e) => setClone({ ...clone, start: e.target.value })} /></Field>
-        </div>
-        <button className="btn quiet fit"><Icon name="plus" /> Créer la session</button>
-      </form>
     </>
   );
 }

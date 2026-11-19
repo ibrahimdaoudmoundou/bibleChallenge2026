@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { spreadChapters, reportDays } from '../ui/spread.js';
 import { rpc, safeGet, safeSet, isMissingFn, isOffline } from '../supabase.js';
-import { Icon, Brand, Lamp } from '../ui/icons.jsx';
+import { Icon, Brand, Logo } from '../ui/icons.jsx';
+import StartChoice from './StartChoice.jsx';
+import { JoinForm } from './Hub.jsx';
+import { clearAccount } from './account.js';
 import { Chip, Toast, Sheet, Field, Loading, addDays, longDate, initials } from '../ui/kit.jsx';
 import { InstallCard, InstallButton } from '../ui/install.jsx';
 import { Credit } from '../ui/credit.jsx';
@@ -49,7 +52,7 @@ const hasStarted = (info, p) => {
 };
 const notStartedMsg = (info) => `Le challenge commence le ${longDate(addDays(info.start_date, 0))}. Vous pourrez envoyer votre premier rapport à partir de ce jour-là.`;
 
-export default function Participant({ slug }) {
+export default function Participant({ slug, navigate = (to) => { window.location.href = to; } }) {
   const [info, setInfo] = useState(null);
   const [fatal, setFatal] = useState('');
   const [profile, setProfile] = useState(null);
@@ -86,7 +89,8 @@ export default function Participant({ slug }) {
           setScreen('login');
           return;
         }
-        setScreen('welcome');
+        const wantsSignup = new URLSearchParams(window.location.search).has('inscription');
+        setScreen(wantsSignup && i.can_signup !== false ? 'signup' : 'welcome');
       } catch {
         // Hors connexion : on ouvre l'application avec les dernières informations enregistrées sur le téléphone
         const i = readJSON(`cb_info_${slug || 'index'}`);
@@ -132,13 +136,14 @@ export default function Participant({ slug }) {
 
   const enter = (tok, prof, message = '') => {
     safeSet(tokenKey, tok);
+    safeSet('cb_account_token', tok);
     setProfile(prof);
     writeJSON(`cb_profile_${info.slug}`, prof);
     setLoginNotice('');
     if (message) setToast(message);
     setScreen(readDraft(info.slug) ? 'report' : 'today');
   };
-  const logout = () => { safeSet(tokenKey, null); writeJSON(`cb_profile_${info.slug}`, null); setProfile(null); setMenu(false); setScreen('welcome'); };
+  const logout = () => { clearAccount(); setProfile(null); setMenu(false); navigate('/'); };
   const lostSession = () => {
     safeSet(tokenKey, null); setProfile(null);
     setLoginNotice('Votre session a expiré. Reconnectez-vous avec votre numéro WhatsApp : votre rapport en cours est gardé et vous le retrouverez juste après.');
@@ -146,6 +151,7 @@ export default function Participant({ slug }) {
   };
   const updateProfile = (prof) => { setProfile(prof); writeJSON(`cb_profile_${info.slug}`, prof); };
   const openReport = (n) => {
+    if (info.read_only) { setToast('Cette session est archivée : vous pouvez consulter votre parcours, mais plus envoyer de rapport.'); return; }
     if (!hasStarted(info, profile)) { setToast(notStartedMsg(info)); return; }
     setPreset(n || null); setScreen('report');
   };
@@ -177,6 +183,7 @@ export default function Participant({ slug }) {
             <p><b>{pending > 1 ? `${pending} rapports en attente d'envoi.` : '1 rapport en attente d\'envoi.'}</b> {online ? 'Envoi en cours…' : 'Il partira tout seul dès que vous serez connecté. Rouvrez simplement l\'application.'}</p>
           </div>
         ) : null}
+        {inApp ? <SessionBanner info={info} /> : null}
         {screen !== 'report' ? <Announcement info={info} /> : null}
         {inApp && profile.country !== undefined && (!String(profile.country || '').trim() || !String(profile.city || '').trim()) ? (
           <div className="notice pending" role="status">
@@ -185,12 +192,13 @@ export default function Participant({ slug }) {
               <button type="button" className="link" onClick={() => setMenu(true)}>Les indiquer</button></p>
           </div>
         ) : null}
-        {screen === 'welcome' ? <Welcome info={info} go={setScreen} /> : null}
-        {screen === 'signup' ? <Signup info={info} go={setScreen} onDone={enter} /> : null}
-        {screen === 'login' ? <Login info={info} go={setScreen} onDone={enter} notice={loginNotice} /> : null}
+        {screen === 'welcome' ? <Welcome info={info} go={setScreen} navigate={navigate} /> : null}
+        {screen === 'signup' ? <Signup info={info} go={setScreen} onDone={enter}
+          onHasAccount={(m) => { setLoginNotice(m); setScreen('login'); }} /> : null}
+        {screen === 'login' ? <Login info={info} go={setScreen} onDone={enter} notice={loginNotice} navigate={navigate} /> : null}
         {screen === 'today' && profile ? <Today info={info} p={profile} openReport={openReport} /> : null}
         {screen === 'trail' && profile ? <Trail info={info} p={profile} openReport={openReport} /> : null}
-        {screen === 'reports' && profile ? <Reports token={token()} openReport={openReport} lost={lostSession} /> : null}
+        {screen === 'reports' && profile ? <Reports token={token()} openReport={openReport} lost={lostSession} readOnly={info.read_only} /> : null}
         {screen === 'report' && profile ? (
           <ReportForm info={info} p={profile} token={token()} preset={preset} back={() => setScreen('today')} lost={lostSession}
             onDone={(p, msg) => { updateProfile(p); setToast(msg || 'Rapport enregistré. Que Dieu bénisse votre lecture.'); setScreen('today'); }}
@@ -218,6 +226,7 @@ export default function Participant({ slug }) {
               <span className="avatar big">{initials(profile.name)}</span>
               <div><b>{profile.name}</b><span>Identifiant {profile.code}</span><span>{profile.phone ? `+${profile.phone}` : ''}</span></div>
             </div>
+            <button className="btn quiet" onClick={() => { setMenu(false); navigate('/?sessions'); }}><Icon name="layers" /> Mes sessions</button>
             <MyInfo info={info} p={profile} token={token()} onSaved={(p) => { updateProfile(p); setToast('Informations enregistrées.'); }} lost={() => { setMenu(false); lostSession(); }} />
             <button className="btn quiet" onClick={() => { setMenu(false); setStoryOpen(true); }}><Icon name="heart" /> L'histoire du challenge</button>
             {info.plan_url ? <a className="btn quiet" href={info.plan_url} target="_blank" rel="noreferrer"><Icon name="file" /> Plan de lecture</a> : null}
@@ -275,7 +284,7 @@ function MyInfo({ info, p, token, onSaved, lost }) {
   const [f, setF] = useState({ country: p.country || '', city: p.city || '', previous: p.previous_participations ?? '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  if (p.country === undefined) return null; // base pas encore à jour
+  if (p.country === undefined || info.read_only) return null; // base pas encore à jour, ou session archivée
   const set = (key) => (e) => setF({ ...f, [key]: e.target.value });
   const save = async (e) => {
     e.preventDefault(); setErr('');
@@ -325,12 +334,12 @@ function PlaceFields({ f, set }) {
 }
 
 /* ------------------------------------------------------------------ accueil */
-function Welcome({ info, go }) {
+function Welcome({ info, go, navigate }) {
   const end = addDays(info.start_date, info.total_days - 1);
   const start = addDays(info.start_date, 0);
   return (
     <div className="welcome">
-      <Lamp />
+      <Logo className="logo-welcome" />
       <h1>{info.name}</h1>
       {info.slogan ? <p className="lead">{info.slogan}</p> : null}
       <p className="dates">Du {longDate(start)} au {longDate(end)} {end.getFullYear()}</p>
@@ -339,9 +348,13 @@ function Welcome({ info, go }) {
         <li><Icon name="clock" /> Environ 2 h de lecture par jour</li>
         <li><Icon name="repeat" /> {info.catchup_days.length} jours de rattrapage prévus</li>
       </ul>
+      {info.can_signup === false ? (
+        <div className="notice" role="status"><Icon name="lock" /> <p>Les inscriptions à cette session sont closes. Les participants inscrits peuvent toujours se connecter.</p></div>
+      ) : null}
       <div className="stack">
-        <button className="btn primary" onClick={() => go('signup')}>Créer mon compte</button>
-        <button className="btn quiet" onClick={() => go('login')}>J'ai déjà un compte</button>
+        {info.can_signup !== false ? <button className="btn primary" onClick={() => go('signup')}>Créer mon compte</button> : null}
+        <button className={`btn ${info.can_signup === false ? 'primary' : 'quiet'}`} onClick={() => go('login')}>J'ai déjà un compte</button>
+        <button className="btn quiet" onClick={() => navigate('/?sessions')}><Icon name="layers" /> Toutes les sessions</button>
       </div>
       <Story slug={info.slug} />
       <InstallCard />
@@ -359,7 +372,7 @@ function Back({ onClick, title }) {
 }
 
 /* ------------------------------------------------------------------ inscription */
-function Signup({ info, go, onDone }) {
+function Signup({ info, go, onDone, onHasAccount }) {
   const [f, setF] = useState({ nom: '', tel: '', pin: '', pin2: '', dep: 'at', livre: info.books[0] || '', chap: 1, country: '', city: '', previous: '' });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -387,6 +400,7 @@ function Signup({ info, go, onDone }) {
         if (!isMissingFn(e2)) throw e2;
         r = await rpc('api_signup', base);
       }
+      if (r.has_account) { setBusy(false); return onHasAccount(r.error); }
       if (r.error) setErr(r.error);
       else onDone(r.token, r.profile, pin
         ? 'Compte créé. Gardez bien votre code secret.'
@@ -394,12 +408,6 @@ function Signup({ info, go, onDone }) {
     } catch { setErr('La connexion est difficile. Réessayez dans un instant.'); }
     setBusy(false);
   };
-
-  const choices = [
-    ['at', 'Au début de l\'Ancien Testament', 'Genèse'],
-    ['nt', 'Au début du Nouveau Testament', 'Matthieu'],
-    ['ici', 'Là où j\'en suis dans ma lecture', 'Je précise mon livre et mon chapitre'],
-  ];
 
   return (
     <form className="page" onSubmit={submit} noValidate>
@@ -417,23 +425,7 @@ function Signup({ info, go, onDone }) {
         </Field>
       ) : null}
 
-      <fieldset className="choices">
-        <legend>Par où voulez-vous commencer ?</legend>
-        {choices.map(([v, t, s]) => (
-          <label key={v} className={`choice ${f.dep === v ? 'on' : ''}`}>
-            <input type="radio" name="dep" value={v} checked={f.dep === v} onChange={set('dep')} />
-            <span className="choice-text"><b>{t}</b><small>{s}</small></span>
-            <span className="choice-dot" />
-          </label>
-        ))}
-      </fieldset>
-      {f.dep === 'ici' ? (
-        <div className="two">
-          <Field label="Livre actuel"><select value={f.livre} onChange={set('livre')}>{info.books.map((b) => <option key={b}>{b}</option>)}</select></Field>
-          <Field label="Chapitre"><input type="number" inputMode="numeric" min="1" max="150" value={f.chap} onChange={set('chap')} /></Field>
-        </div>
-      ) : null}
-      {f.dep === 'ici' ? <p className="small muted">Votre lecture commencera exactement à ce chapitre. Le début de la portion que vous sautez sera prévu à la fin de votre parcours : rien n'est perdu.</p> : null}
+      <StartChoice books={info.books} f={f} set={set} />
 
       <PlaceFields f={f} set={set} />
 
@@ -444,11 +436,13 @@ function Signup({ info, go, onDone }) {
 }
 
 /* ------------------------------------------------------------------ connexion */
-function Login({ info, go, onDone, notice = '' }) {
+function Login({ info, go, onDone, notice = '', navigate }) {
   const [tel, setTel] = useState('');
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [join, setJoin] = useState(null);      // compte connu dans une autre session
+  const [other, setOther] = useState(false);   // compte connu, mais inscriptions closes ici
 
   const submit = async (e) => {
     e.preventDefault();
@@ -457,10 +451,23 @@ function Login({ info, go, onDone, notice = '' }) {
     setBusy(true);
     try {
       const r = await rpc('api_login', { p_slug: info.slug, p_phone: tel, p_pin: pin });
-      if (r.error) setErr(r.error); else onDone(r.token, r.profile);
+      if (r.account_token) safeSet('cb_account_token', r.account_token);
+      if (r.can_join) setJoin(r);
+      else if (r.error) { setErr(r.error); setOther(Boolean(r.account_token)); }
+      else onDone(r.token, r.profile);
     } catch { setErr('La connexion est difficile. Réessayez dans un instant.'); }
     setBusy(false);
   };
+
+  if (join) {
+    return (
+      <>
+        <div className="notice" role="status"><Icon name="user" /><p>Bonjour {join.first_name} ! Votre compte existe déjà (session précédente). Rejoignez cette session en un clic.</p></div>
+        <JoinForm session={info.session || { slug: info.slug, name: info.name }} accountToken={join.account_token} back={() => setJoin(null)}
+          onDone={(tok, prof) => onDone(tok, prof, 'Bienvenue dans cette nouvelle session. Bonne lecture !')} />
+      </>
+    );
+  }
 
   return (
     <form className="page" onSubmit={submit} noValidate>
@@ -473,9 +480,22 @@ function Login({ info, go, onDone, notice = '' }) {
         <input className="pin" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value)} autoComplete="current-password" />
       </Field>
       {err ? <div className="notice bad" role="alert"><Icon name="help" /> <p>{err}</p></div> : null}
+      {other ? <button type="button" className="btn quiet" onClick={() => navigate('/?sessions')}><Icon name="layers" /> Voir mes sessions</button> : null}
       <button className="btn primary" disabled={busy}>{busy ? 'Connexion…' : 'Me connecter'}</button>
     </form>
   );
+}
+
+/* ------------------------------------------------------------------ état de la session (fin, archivage) */
+function SessionBanner({ info }) {
+  const st = info.session?.status || info.status;
+  if (st === 'prolongation') {
+    return <div className="notice pending" role="status"><Icon name="clock" /><p><b>Le challenge est terminé.</b> Vous pouvez encore envoyer vos rapports de rattrapage jusqu'au {longDate(addDays(info.session.write_until, 0))}. Ensuite, la session passera en consultation seulement.</p></div>;
+  }
+  if (st === 'archivee' || info.read_only) {
+    return <div className="notice" role="status"><Icon name="lock" /><p><b>Session archivée.</b> Vous pouvez consulter votre parcours et vos rapports, mais plus en envoyer.</p></div>;
+  }
+  return null;
 }
 
 /* ------------------------------------------------------------------ aujourd'hui */
@@ -504,6 +524,12 @@ function Today({ info, p, openReport }) {
             <p className="kicker">Challenge accompli</p>
             <h2>Vous avez lu toute la Bible.</h2>
             <p className="hero-sub">Louange à Dieu pour cette fidélité.</p>
+          </>
+        ) : info.read_only ? (
+          <>
+            <p className="kicker">Session archivée</p>
+            <h2>{p.chap_lus} chapitres lus</h2>
+            <p className="hero-sub">Cette session est terminée depuis plus de 30 jours : vous pouvez consulter votre parcours et vos rapports. Rendez-vous sur l'accueil pour rejoindre une nouvelle session.</p>
           </>
         ) : p.next && !hasStarted(info, p) ? (
           <>
@@ -556,7 +582,7 @@ function Today({ info, p, openReport }) {
           {p.attendues > 0 ? <div className="meter-mark" style={{ left: `${expPct}%` }} /> : null}
         </div>
         <p className="meter-line"><b>{p.chap_lus}</b> chapitres lus sur {info.total_chapters}</p>
-        {p.attendues > 0 ? (
+        {p.attendues > 0 && !info.read_only ? (
           <p className="muted small">
             {p.retard > 0
               ? `Le repère doré montre l'objectif de ce soir. Il vous reste ${p.retard} chapitres à rattraper des jours précédents.`
@@ -643,7 +669,7 @@ function Trail({ info, p, openReport }) {
               </p>
             </>
           )}
-          <button className="btn quiet" onClick={() => openReport(sel)}><Icon name="pen" /> Envoyer un rapport pour cette portion</button>
+          {!info.read_only ? <button className="btn quiet" onClick={() => openReport(sel)}><Icon name="pen" /> Envoyer un rapport pour cette portion</button> : null}
         </section>
       ) : null}
     </div>
@@ -651,7 +677,7 @@ function Trail({ info, p, openReport }) {
 }
 
 /* ------------------------------------------------------------------ mes rapports */
-function Reports({ token, openReport, lost }) {
+function Reports({ token, openReport, lost, readOnly = false }) {
   const [list, setList] = useState(null);
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -673,7 +699,7 @@ function Reports({ token, openReport, lost }) {
       {list && list.length === 0 ? (
         <div className="empty">
           <p>Aucun rapport pour l'instant. Envoyez le premier après votre lecture du jour.</p>
-          <button className="btn primary" onClick={() => openReport(null)}>Envoyer mon rapport</button>
+          {!readOnly ? <button className="btn primary" onClick={() => openReport(null)}>Envoyer mon rapport</button> : null}
         </div>
       ) : null}
       {list && list.length > 0 ? (

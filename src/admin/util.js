@@ -54,6 +54,13 @@ export const ACTIONS = {
   participant_supprime: 'A supprimé un participant',
   rapport_saisi: 'A saisi un rapport',
   depart_modifie: 'A changé le point de départ',
+  attestation_ajoutee: 'A ajouté une attestation hors plateforme',
+  attestation_retiree: 'A retiré une attestation hors plateforme',
+  attestations_generees: 'A téléchargé des attestations',
+  admin_ajoute: 'A ajouté un administrateur',
+  admin_retire: 'A retiré un administrateur',
+  admin_role_modifie: 'A changé le rôle d\'un administrateur',
+  admin_mot_de_passe: 'A défini le mot de passe d\'un administrateur',
   rapport_supprime: 'A supprimé un rapport',
   code_secret_efface: 'A effacé un code secret',
   question_traitee: 'A marqué une question comme traitée',
@@ -68,7 +75,7 @@ export const ACTIONS = {
 
 const DETAIL_LABELS = {
   participant: 'Participant', avant: 'Ancien départ', apres: 'Nouveau départ', portion: 'Portion', chapitres: 'Chapitres', date: 'Date de lecture', du: 'Rapport du',
-  telephone: 'Téléphone', rapports: 'Rapports supprimés', texte: 'Texte', photo: 'Photo', session: 'Session', depuis: 'Copiée depuis',
+  telephone: 'Téléphone', rapports: 'Rapports supprimés', texte: 'Texte', photo: 'Photo', session: 'Session', depuis: 'Copiée depuis', debut: 'Début', nombre: 'Nombre', admin: 'Administrateur', role: 'Rôle', email: 'E-mail',
 };
 
 const ORDER = ['participant', 'portion', 'chapitres', 'date', 'du', 'telephone', 'rapports', 'session', 'depuis', 'photo', 'texte'];

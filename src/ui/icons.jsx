@@ -37,6 +37,10 @@ const P = {
   image: <><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" /></>,
   heart: <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z" />,
   eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></>,
+  award: <><circle cx="12" cy="9" r="6" /><path d="M8.2 13.6 7 22l5-3 5 3-1.2-8.4" /></>,
+  shield: <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />,
+  lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
+  layers: <path d="m12 2 10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5" />,
 };
 
 export function Icon({ name, size = 20, strokeWidth = 1.8, className = '' }) {
@@ -55,6 +59,11 @@ export function Brand({ name }) {
       <span className="brand-name">{name}</span>
     </div>
   );
+}
+
+// Logo officiel du Bible Challenge
+export function Logo({ className = 'logo-img' }) {
+  return <img className={className} src="/cert/logo.webp" alt="Bible Challenge 40 jours" width="540" height="359" />;
 }
 
 // Illustration d'accueil : un livre ouvert sous une lampe

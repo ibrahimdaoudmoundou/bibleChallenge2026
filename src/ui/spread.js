@@ -52,6 +52,7 @@ export function reportDays(startISO, totalDays, timezone) {
   const last = Math.min(j, totalDays || j);
   const fmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const out = [];
+  if (totalDays && j > totalDays) out.push({ iso: today, day: j, label: 'Aujourd\'hui (rattrapage après la fin)', today: true });
   for (let d = last; d >= 1; d--) {
     const dt = new Date(start.getTime() + (d - 1) * 86400000);
     const iso = dt.toISOString().slice(0, 10);

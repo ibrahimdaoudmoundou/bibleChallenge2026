@@ -63,7 +63,7 @@ const participantColumns = (total) => [
 ];
 
 /* ------------------------------------------------------------------ liste des participants */
-export function Participants({ s, v2, reload, patch, filter, setFilter, preset, toast }) {
+export function Participants({ s, v2, reload, patch, filter, setFilter, preset, toast, isSuper = false }) {
   const [q, setQ] = useState('');
   const [country, setCountry] = useState('');
   const [city, setCity] = useState('');
@@ -217,8 +217,8 @@ export function Participants({ s, v2, reload, patch, filter, setFilter, preset, 
                   <td className="row-actions">
                     <button className="icon-btn" onClick={() => setOpen(p.id)} title="Fiche de suivi" aria-label={`Fiche de ${p.name}`}><Icon name="eye" size={18} /></button>
                     <a className="icon-btn wa" href={waLink(p.phone, reminderText(p, s))} target="_blank" rel="noreferrer" title="Relancer sur WhatsApp" aria-label={`Relancer ${p.name} sur WhatsApp`}><Icon name="send" size={18} /></a>
-                    {p.protected ? <button className="icon-btn" disabled={busy === p.id} onClick={() => resetPin(p)} title="Effacer le code secret" aria-label={`Effacer le code de ${p.name}`}><Icon name="key" size={18} /></button> : null}
-                    <button className="icon-btn danger" disabled={busy === p.id} onClick={() => remove(p)} title="Supprimer" aria-label={`Supprimer ${p.name}`}><Icon name="trash" size={18} /></button>
+                    {isSuper && p.protected ? <button className="icon-btn" disabled={busy === p.id} onClick={() => resetPin(p)} title="Effacer le code secret (super administrateur)" aria-label={`Effacer le code de ${p.name}`}><Icon name="key" size={18} /></button> : null}
+                    {isSuper ? <button className="icon-btn danger" disabled={busy === p.id} onClick={() => remove(p)} title="Supprimer (super administrateur)" aria-label={`Supprimer ${p.name}`}><Icon name="trash" size={18} /></button> : null}
                   </td>
                 </tr>
               ))}
@@ -227,7 +227,7 @@ export function Participants({ s, v2, reload, patch, filter, setFilter, preset, 
         </div>
       )}
 
-      {current ? <ParticipantSheet p={current} s={s} v2={v2} close={() => setOpen(null)} patch={patch} toast={toast} /> : null}
+      {current ? <ParticipantSheet p={current} s={s} v2={v2} close={() => setOpen(null)} patch={patch} toast={toast} isSuper={isSuper} /> : null}
       <AddParticipant open={adding} s={s} close={() => setAdding(false)} patch={patch} toast={toast}
         done={(id) => { setAdding(false); setOpen(id); }} />
       <Podium open={podium} close={() => setPodium(false)} list={list} sort={sort} s={s} filterText={filterText} />
@@ -237,7 +237,7 @@ export function Participants({ s, v2, reload, patch, filter, setFilter, preset, 
 }
 
 /* ------------------------------------------------------------------ fiche d'un participant */
-function ParticipantSheet({ p, s, v2, close, patch, toast }) {
+function ParticipantSheet({ p, s, v2, close, patch, toast, isSuper = false }) {
   const total = s.total_chapters || 1;
   const [reports, setReports] = useState(null);
   const [edit, setEdit] = useState(false);
@@ -286,7 +286,7 @@ function ParticipantSheet({ p, s, v2, close, patch, toast }) {
         <div className="fiche-actions">
           <button className="mini" onClick={() => { setAdding(!adding); setEdit(false); setStart(false); }} disabled={!v2}><Icon name="pen" size={15} /> Saisir un rapport</button>
           <button className="mini" onClick={() => { setEdit(!edit); setAdding(false); setStart(false); }} disabled={!v2}><Icon name="edit" size={15} /> Modifier</button>
-          {p.depart ? <button className="mini" onClick={() => { setStart(!start); setEdit(false); setAdding(false); }}><Icon name="book" size={15} /> Point de départ</button> : null}
+          {p.depart && isSuper ? <button className="mini" onClick={() => { setStart(!start); setEdit(false); setAdding(false); }}><Icon name="book" size={15} /> Point de départ</button> : null}
           <a className="mini wa" href={waLink(p.phone, reminderText(p, s))} target="_blank" rel="noreferrer"><Icon name="send" size={15} /> WhatsApp</a>
           <button className="mini" disabled={!reports}
             onClick={() => exportParticipantPdf({ p, reports, s, statusLabel: STATUS[p.statut]?.label || p.statut }).catch(() => window.alert('Export impossible.'))}>
