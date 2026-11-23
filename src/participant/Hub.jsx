@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import { rpc, safeGet, safeSet, isOffline } from '../supabase.js';
 import { Icon, Logo } from '../ui/icons.jsx';
-import { Field, Loading } from '../ui/kit.jsx';
+import { Field, Loading, addDays, longDate } from '../ui/kit.jsx';
+import Story from './Story.jsx';
 import { InstallCard } from '../ui/install.jsx';
 import { Credit } from '../ui/credit.jsx';
 import StartChoice, { startArgs } from './StartChoice.jsx';
@@ -18,6 +19,20 @@ export default function Hub({ navigate }) {
   const [screen, setScreen] = useState('loading');
   const [join, setJoin] = useState(null);         // session à rejoindre
   const [err, setErr] = useState('');
+  const [feat, setFeat] = useState(() => readJSON('cb_feat'));  // session présentée en vitrine
+
+  useEffect(() => {
+    // Vitrine : la prochaine session ouverte (ou, à défaut, la session active la plus récente)
+    (async () => {
+      try {
+        if (isOffline()) return;
+        const o = await rpc('api_sessions');
+        const list = (o.open || []).slice().sort((a, b) => (a.status === 'en_cours' ? -1 : 0) - (b.status === 'en_cours' ? -1 : 0) || String(a.start_date).localeCompare(String(b.start_date)));
+        const i = await rpc('api_info', list[0] ? { p_slug: list[0].slug } : {});
+        if (i.ok) { const f = { ...i, books: undefined }; setFeat(f); writeJSON('cb_feat', f); }
+      } catch { /* hors connexion : on garde la vitrine enregistrée */ }
+    })();
+  }, []);
 
   useEffect(() => {
     document.title = 'Bible Challenge';
@@ -66,11 +81,15 @@ export default function Hub({ navigate }) {
         {screen === 'public' ? (
           <>
             <p className="lead center">Lire toute la Bible ensemble, en 40 jours.</p>
-            <section className="block">
-              <div className="block-head"><h3>Sessions ouvertes</h3></div>
-              {open && open.length ? (
+            {feat ? <Showcase s={feat} onSignup={() => navigate(`/${feat.slug}?inscription`)} onLogin={() => setScreen('login')} /> : (
+              <div className="stack"><button className="btn primary" onClick={() => setScreen('login')}><Icon name="user" /> J'ai déjà un compte</button></div>
+            )}
+            {feat ? <Story slug={feat.slug} /> : null}
+            {open && open.filter((s) => !feat || s.slug !== feat.slug).length ? (
+              <section className="block">
+                <div className="block-head"><h3>Autres sessions ouvertes</h3></div>
                 <ul className="sessions">
-                  {open.map((s) => (
+                  {open.filter((s) => !feat || s.slug !== feat.slug).map((s) => (
                     <li key={s.slug} className="session-card">
                       <div className="session-top"><b>{s.name}</b><span className={STATUS_CHIP[s.status]}><i />{STATUS_WORD[s.status]}</span></div>
                       <p className="muted small">{statusText(s)}</p>
@@ -78,11 +97,14 @@ export default function Hub({ navigate }) {
                     </li>
                   ))}
                 </ul>
-              ) : <p className="muted">Aucune session n'est ouverte aux inscriptions pour le moment.</p>}
-            </section>
-            <div className="stack">
-              <button className="btn quiet" onClick={() => setScreen('login')}><Icon name="user" /> J'ai déjà un compte</button>
-            </div>
+              </section>
+            ) : null}
+            {feat ? (
+              <div className="stack showcase-again">
+                {feat.can_signup ? <button className="btn primary" onClick={() => navigate(`/${feat.slug}?inscription`)}>Je m'inscris</button> : null}
+                <button className="btn quiet" onClick={() => setScreen('login')}><Icon name="user" /> J'ai déjà un compte</button>
+              </div>
+            ) : null}
           </>
         ) : null}
 
@@ -134,6 +156,34 @@ export default function Hub({ navigate }) {
         <Credit />
       </main>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ vitrine de la session */
+function Showcase({ s, onSignup, onLogin }) {
+  const start = addDays(s.start_date, 0);
+  const end = addDays(s.start_date, (s.total_days || 40) - 1);
+  const st = s.status || (s.session && s.session.status);
+  return (
+    <section className="showcase">
+      {st ? <span className={STATUS_CHIP[st]}><i />{st === 'a_venir' ? 'Prochaine session' : STATUS_WORD[st]}</span> : null}
+      <h1>{s.name}</h1>
+      {s.slogan ? <p className="lead">{s.slogan}</p> : null}
+      <p className="dates">Du {longDate(start)} au {longDate(end)} {end.getFullYear()}</p>
+      <ul className="facts">
+        <li><Icon name="book" /> {(s.portions || []).length || 37} portions à lire dans l'ordre</li>
+        <li><Icon name="clock" /> Environ 2 h de lecture par jour</li>
+        <li><Icon name="repeat" /> {(s.catchup_days || []).length} jours de rattrapage prévus</li>
+        <li><Icon name="globe" /> Des lecteurs de plusieurs pays, ensemble</li>
+      </ul>
+      {s.can_signup === false ? (
+        <div className="notice" role="status"><Icon name="lock" /> <p>Les inscriptions à cette session sont closes. Les participants inscrits peuvent toujours se connecter.</p></div>
+      ) : null}
+      <div className="stack">
+        {s.can_signup !== false ? <button className="btn primary" onClick={onSignup}>Créer mon compte</button> : null}
+        <button className={`btn ${s.can_signup === false ? 'primary' : 'quiet'}`} onClick={onLogin}><Icon name="user" /> J'ai déjà un compte</button>
+      </div>
+    </section>
   );
 }
 

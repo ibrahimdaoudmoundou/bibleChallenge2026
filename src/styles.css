@@ -601,3 +601,9 @@ textarea.tall { min-height: 220px; }
 .stable td:first-child b { display: block; }
 .side-account { display: flex; width: 100%; min-width: 0; text-align: left; }
 .side-account span, .side-account { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v3.1 — vitrine de la page d'accueil */
+.showcase { max-width: 460px; margin: 18px auto 0; padding: 24px 20px; background: #fff; border: 1px solid var(--trait); border-radius: 20px; box-shadow: 0 10px 30px rgba(31, 47, 107, .08); }
+.showcase h1 { font-family: var(--serif); font-size: clamp(28px, 8vw, 38px); line-height: 1.08; margin: 12px 0 8px; }
+.showcase .stack { margin-top: 24px; }
+.showcase-again { margin-top: 22px; }

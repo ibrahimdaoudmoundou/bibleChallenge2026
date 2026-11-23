@@ -5,6 +5,7 @@ import { Icon, Brand, Logo } from '../ui/icons.jsx';
 import StartChoice from './StartChoice.jsx';
 import { JoinForm } from './Hub.jsx';
 import { clearAccount } from './account.js';
+import Story from './Story.jsx';
 import { Chip, Toast, Sheet, Field, Loading, addDays, longDate, initials } from '../ui/kit.jsx';
 import { InstallCard, InstallButton } from '../ui/install.jsx';
 import { Credit } from '../ui/credit.jsx';
@@ -255,26 +256,6 @@ function Announcement({ info }) {
       <div><b>Annonce</b><p>{text}</p></div>
       <button className="icon-btn" onClick={() => { safeSet(k, String(info.announcement_at)); setHidden(String(info.announcement_at)); }} aria-label="Masquer l'annonce"><Icon name="close" size={18} /></button>
     </div>
-  );
-}
-
-/* ------------------------------------------------------------------ l'histoire du challenge */
-function Story({ slug, bare = false }) {
-  const k = `cb_story_${slug}`;
-  const [st, setSt] = useState(() => readJSON(k));
-  useEffect(() => {
-    rpc('api_story', { p_slug: slug })
-      .then((r) => { if (r.ok) { setSt(r); writeJSON(k, r); } })
-      .catch(() => { /* base pas encore à jour ou hors connexion : on garde la version enregistrée */ });
-  }, [slug, k]);
-  if (!st || !String(st.body || '').trim()) return bare ? <p className="muted">Bientôt disponible.</p> : null;
-  const paragraphs = String(st.body).split(/\n\s*\n/).filter((x) => x.trim());
-  return (
-    <section className={`story ${bare ? 'bare' : ''}`} aria-label={st.title || 'Histoire du challenge'}>
-      {st.photo ? <img className="story-photo" src={st.photo} alt="Photo illustrant l'histoire du challenge" loading="lazy" /> : null}
-      {st.title && !bare ? <h2>{st.title}</h2> : null}
-      {paragraphs.map((x, i) => <p key={i}>{x}</p>)}
-    </section>
   );
 }
 
