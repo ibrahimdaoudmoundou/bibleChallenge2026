@@ -1,6 +1,6 @@
 // Service worker du Challenge Bible : l'application s'ouvre vite et reste installable.
 // Les données (Supabase, /api) ne sont jamais mises en cache : elles sont toujours fraîches.
-const CACHE = 'cb-v2';
+const CACHE = 'cb-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icons/icon-192.png'])).then(() => self.skipWaiting()));
