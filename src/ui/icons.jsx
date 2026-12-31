@@ -63,7 +63,7 @@ export function Brand({ name }) {
 
 // Logo officiel du Bible Challenge
 export function Logo({ className = 'logo-img' }) {
-  return <img className={className} src="/cert/logo.webp" alt="Bible Challenge 40 jours" width="540" height="359" />;
+  return <img className={className} src="/cert/logo.webp" alt="Bible Challenge" width="540" height="448" />;
 }
 
 // Illustration d'accueil : un livre ouvert sous une lampe
