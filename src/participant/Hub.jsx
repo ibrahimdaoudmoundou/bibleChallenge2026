@@ -80,7 +80,7 @@ export default function Hub({ navigate }) {
 
         {screen === 'public' ? (
           <>
-            <p className="lead center">Lire toute la Bible ensemble, en 40 jours.</p>
+            <p className="lead center">Lire toute la Bible, ensemble.</p>
             {feat ? <Showcase s={feat} onSignup={() => navigate(`/${feat.slug}?inscription`)} onLogin={() => setScreen('login')} /> : (
               <div className="stack"><button className="btn primary" onClick={() => setScreen('login')}><Icon name="user" /> J'ai déjà un compte</button></div>
             )}

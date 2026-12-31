@@ -230,7 +230,7 @@ export default function Participant({ slug, navigate = (to) => { window.location
             <button className="btn quiet" onClick={() => { setMenu(false); navigate('/?sessions'); }}><Icon name="layers" /> Mes sessions</button>
             <MyInfo info={info} p={profile} token={token()} onSaved={(p) => { updateProfile(p); setToast('Informations enregistrées.'); }} lost={() => { setMenu(false); lostSession(); }} />
             <button className="btn quiet" onClick={() => { setMenu(false); setStoryOpen(true); }}><Icon name="heart" /> L'histoire du challenge</button>
-            {info.plan_url ? <a className="btn quiet" href={info.plan_url} target="_blank" rel="noreferrer"><Icon name="file" /> Plan de lecture</a> : null}
+            <PlanButton info={info} p={profile} onError={setToast} />
             <a className="btn quiet" href="/Guide_participant_Challenge_Bible_40j.pdf" target="_blank" rel="noreferrer"><Icon name="file" /> Guide du participant</a>
             <InstallButton />
             <button className="btn quiet" onClick={logout}><Icon name="logout" /> Me déconnecter</button>
@@ -578,6 +578,22 @@ function Today({ info, p, openReport }) {
   );
 }
 
+/* ------------------------------------------------------------------ plan de lecture personnel (PDF) */
+function PlanButton({ info, p, onError }) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    try { const { downloadPlan } = await import('./planPdf.js'); await downloadPlan(info, p); }
+    catch { (onError || (() => {}))('Impossible de préparer le plan pour le moment. Réessayez.'); }
+    finally { setBusy(false); }
+  };
+  return (
+    <button className="btn quiet" onClick={go} disabled={busy} aria-busy={busy}>
+      <Icon name="file" /> {busy ? 'Préparation de mon plan…' : 'Mon plan de lecture (PDF)'}
+    </button>
+  );
+}
+
 /* ------------------------------------------------------------------ parcours */
 function Trail({ info, p, openReport }) {
   const byN = Object.fromEntries(info.portions.map((x) => [x.n, x]));
@@ -622,6 +638,7 @@ function Trail({ info, p, openReport }) {
           );
         })}
       </div>
+      <PlanButton info={info} p={p} />
       <ul className="legend">
         <li><i className="done" /> Terminée</li>
         <li><i className="part" /> Commencée</li>
