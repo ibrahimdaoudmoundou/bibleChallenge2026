@@ -3,15 +3,15 @@
 // Même règle que l'application : la k-ième portion est attendue le jour où « jours écoulés − rattrapages ≥ k ».
 import { readingSegments } from '../ui/spread.js';
 
-const NAVY = [31, 47, 107], NAVYD = [14, 22, 56], GOLD = [201, 161, 74], GOLDL = [226, 200, 140];
+export const NAVY = [31, 47, 107], NAVYD = [14, 22, 56], GOLD = [201, 161, 74], GOLDL = [226, 200, 140];
 const INK = [20, 31, 74], MUTED = [74, 85, 120], RULE = [220, 214, 200], ALT = [239, 235, 226], PAPER = [245, 243, 238];
-const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
-const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
-const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+export const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+export const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
-const dayDate = (startISO, d) => { const [y, m, dd] = String(startISO).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, dd + d - 1); };
-const fmtShort = (dt) => `${JOURS[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}`;
-const fmtLong = (dt) => `${dt.getDate()} ${MOIS_LONG[dt.getMonth()]} ${dt.getFullYear()}`;
+export const dayDate = (startISO, d) => { const [y, m, dd] = String(startISO).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, dd + d - 1); };
+export const fmtShort = (dt) => `${JOURS[dt.getDay()]} ${dt.getDate()} ${MOIS[dt.getMonth()]}`;
+export const fmtLong = (dt) => `${dt.getDate()} ${MOIS_LONG[dt.getMonth()]} ${dt.getFullYear()}`;
 
 /** Jour (1..total) où le segment d'indice k est attendu, ou null s'il n'y a pas assez de jours. */
 function dueDay(total, catchups, n, k) {
@@ -41,7 +41,7 @@ export function buildSchedule(info, p) {
   return { days, totalChapters: all, readingDays: days.filter((x) => x.segs.length).length };
 }
 
-async function loadFonts(doc) {
+export async function loadFonts(doc) {
   const files = [['caslon-display-400.ttf', 'CaslonD', 'normal'], ['rethink-sans-400.ttf', 'Rethink', 'normal'], ['rethink-sans-600.ttf', 'Rethink', 'bold'], ['rethink-sans-700.ttf', 'RethinkX', 'normal']];
   try {
     for (const [f, name, style] of files) {
@@ -55,7 +55,7 @@ async function loadFonts(doc) {
     return { serif: 'times', sans: 'helvetica', bold: 'helvetica' };   // sans connexion : polices de base
   }
 }
-async function loadLogo() {
+export async function loadLogo() {
   try {
     const blob = await (await fetch('/brand/logo-horizontal-sombre.png')).blob();
     return await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(blob); });
